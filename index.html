@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Malkin — written in light</title>
+<title>Malkin — written in light</title><!-- fullframe-contain-v3 -->
 <style>
 *{margin:0;box-sizing:border-box}
 html{background:#000;scroll-behavior:smooth}
@@ -10,7 +10,7 @@ section{min-height:100svh;position:relative;display:flex;align-items:center;just
 canvas.stage{position:absolute;inset:0;width:100%;height:100%;display:block}
 .grain{position:absolute;inset:-60%;pointer-events:none;opacity:.15;z-index:2;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");animation:grain 1.1s steps(4) infinite}
 @keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-2%,1%)}50%{transform:translate(1%,-2%)}75%{transform:translate(-1%,2%)}100%{transform:translate(2%,-1%)}}
-.vignette{position:absolute;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,transparent 42%,rgba(0,0,0,.9) 100%)}
+.vignette{position:absolute;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,transparent 68%,rgba(0,0,0,.45) 100%)}
 .caption{position:absolute;left:0;right:0;bottom:6svh;text-align:center;z-index:3;opacity:0;transform:translateY(16px);transition:opacity 1.8s ease,transform 1.8s ease;pointer-events:none;padding:0 22px}
 .caption.show{opacity:1;transform:none}
 .caption h2{font-weight:400;font-size:clamp(26px,6.5vw,46px);letter-spacing:.16em;text-shadow:0 2px 26px #000,0 0 60px #000}
@@ -103,9 +103,10 @@ function buildPortrait(section){
   function prepare(){
     const W=canvas.width=Math.round(section.clientWidth*devicePixelRatio);
     const H=canvas.height=Math.round(section.clientHeight*devicePixelRatio);
-    const scale=Math.max(W/img.width,H/img.height);
-    const dw=img.width*scale,dh=img.height*scale,dx=(W-dw)/2,dy=(H-dh)/2;
-    const cell=Math.max(4,Math.round(W/170));
+    const availW=W*0.96,availH=H*0.85;
+    const scale=Math.min(availW/img.width,availH/img.height);
+    const dw=img.width*scale,dh=img.height*scale,dx=(W-dw)/2,dy=(availH-dh)/2+H*0.015;
+    const cell=Math.max(3,Math.round(dw/150));
     const cols=Math.ceil(W/cell),rows=Math.ceil(H/cell);
     const off=document.createElement('canvas');off.width=cols;off.height=rows;
     const octx=off.getContext('2d',{willReadFrequently:true});
@@ -126,17 +127,18 @@ function buildPortrait(section){
       f.fillStyle=col;f.globalAlpha=0.45+lum*0.55;f.fillText(ch,px,py);
       points.push({x:px,y:py,ch,col,a:0.45+lum*0.55,sx:Math.random()*W,sy:Math.random()*H,d:Math.random()*0.55});
     }
-    geo={W,H,cell};
+    geo={W,H,cell,dx,dy,dw,dh};
   }
   function frame(now){
-    const {W,H,cell}=geo,t=(now-startT)/1000;
+    const {W,H,cell,dx,dy,dw,dh}=geo,t=(now-startT)/1000;
     ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
-    const zt=Math.max(0,Math.min(1,(t-3.6)/18));
-    const zoom=1+zt*zt*(3-2*zt)*1.55;
-    ctx.save();ctx.translate(W*eyeX,H*eyeY);ctx.scale(zoom,zoom);ctx.translate(-W*eyeX,-H*eyeY);
+    const sm=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
+    const zoom=1+0.14*sm((t-4.2)/5)*(1-sm((t-11)/5));
+    const cx=dx+dw*eyeX,cy=dy+dh*eyeY;
+    ctx.save();ctx.translate(cx,cy);ctx.scale(zoom,zoom);ctx.translate(-cx,-cy);
     if(t<4.2&&!reduced){
       ctx.font=(cell*1.35)+'px "Courier New",monospace';ctx.textAlign='center';ctx.textBaseline='middle';
-      const step=points.length>9000?2:1;
+      const step=Math.max(1,Math.ceil(points.length/9000));
       for(let i=0;i<points.length;i+=step){
         const p=points[i];let k=Math.max(0,Math.min(1,(t-p.d)/2.6));k=1-Math.pow(1-k,3);
         ctx.fillStyle=p.col;ctx.globalAlpha=p.a*(0.15+0.85*k);
@@ -150,6 +152,7 @@ function buildPortrait(section){
     if(t<26&&!reduced)raf=requestAnimationFrame(frame);
   }
   img.onload=()=>prepare();
+  let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(formed){prepare();ctx.drawImage(formed,0,0);}},200);});
   img.src=section.dataset.src;
   return{play(){
     if(!formed){setTimeout(()=>this.play(),300);return;}
